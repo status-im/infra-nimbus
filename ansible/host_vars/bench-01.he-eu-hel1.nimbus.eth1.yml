@@ -1,0 +1,30 @@
+---
+# TEMPORARY: post-incident reinstall, do not commit.
+# Matches infra-role-bootstrap-linux branch remove-admin-lock-root (6437da9):
+# no admin user, root password locked, Wazuh removed, Consul and Wireguard off by default.
+
+# Explicit, in case role defaults flip back before Consul is rebuilt.
+bootstrap__consul_enabled: false
+bootstrap__wireguard_enabled: false
+# infra-role-smart-metrics writes a Consul service file unconditionally.
+bootstrap__smart_metrics_enabled: false
+
+# Replace Vault lookups from group_vars/all/bootstrap.yml.
+# WARNING: sudo needs a user password. With no entry here core users cannot sudo.
+bootstrap__active_users_passwords: {}
+bootstrap__sshguard_whitelist_extra: []
+
+# Bench role: secrets are placed on the host by hand, not read from Vault.
+# Empty keys make the locally patched role skip writing them. Put them at:
+#   /home/nimbus/.ssh/id_rsa              (benchmarks repo deploy key, mode 0400, nimbus:staff)
+#   /home/nimbus/.ssh/id_ed25519_signing  (commit signing key,         mode 0400, nimbus:staff)
+nimbus_eth1_benchmarks_repo_ssh_key: ''
+nimbus_eth1_git_signing_key: ''
+# FILL IN before running bench.yml, or edit /data/scripts/benchmark.env on the host after.
+nimbus_eth1_benchmark_discord_webhook_url: ''
+nimbus_eth1_benchmark_discord_mention_id: ''
+# Metrics port rule needs the hq.metrics nft set, which only Wireguard creates. Drop it.
+open_ports_extra:
+  el-node:
+    - { port: '{{ nimbus_eth1_listening_port }}', comment: 'Nimbus node listening port', protocol: 'tcp' }
+    - { port: '{{ nimbus_eth1_discovery_port }}', comment: 'Nimbus node discovery port', protocol: 'udp' }
