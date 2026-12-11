@@ -1,0 +1,51 @@
+---
+# A provider reinstall only touches the boot disk. The data disks come back
+# with their old MD arrays, filesystems or ZFS labels and have to be cleared
+# before a new pool can be created on them.
+- name: 'Wipe | Look for an existing pool'
+  command: 'zpool list -H -o name {{ zfs_pool_name }}'
+  register: zfs_pool_wipe_existing
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: 'Wipe | Clear the data disks'
+  when: 'zfs_pool_wipe_existing.rc != 0'
+  block:
+    - name: 'Wipe | Look for mounted filesystems on the data disks'
+      command: 'lsblk --noheadings --output MOUNTPOINTS {{ zfs_pool_disk_ids | join(" ") }}'
+      register: zfs_pool_wipe_mounts
+      changed_when: false
+
+    - name: 'Wipe | Verify nothing on the data disks is mounted'
+      assert:
+        that: ['zfs_pool_wipe_mounts.stdout | trim | length == 0']
+        fail_msg: |-
+          Refusing to wipe, something on the data disks is mounted:
+          {{ zfs_pool_wipe_mounts.stdout }}
+
+    - name: 'Wipe | Read /proc/mdstat'
+      slurp: {src: '/proc/mdstat'}
+      register: zfs_pool_wipe_mdstat
+
+    - name: 'Wipe | Stop MD arrays'
+      command: 'mdadm --stop /dev/{{ item }}'
+      loop: "{{ (zfs_pool_wipe_mdstat.content | b64decode) | regex_findall('(?m)^(md[0-9]+)\\s*:') }}"
+      changed_when: true
+
+    - name: 'Wipe | Clear signatures, partitions first'
+      shell: |
+        set -euo pipefail
+        mdadm --zero-superblock {{ item }} 2>/dev/null || true
+        for PART in {{ item }}-part*; do
+          [ -b "${PART}" ] && wipefs --all "${PART}"
+        done
+        wipefs --all {{ item }}
+        blkdiscard -f {{ item }} || echo 'discard not supported'
+      args: {executable: '/bin/bash'}
+      loop: '{{ zfs_pool_disk_ids }}'
+      changed_when: true
+
+    - name: 'Wipe | Settle udev so by-id links are refreshed'
+      command: 'udevadm settle --timeout=30'
+      changed_when: false
