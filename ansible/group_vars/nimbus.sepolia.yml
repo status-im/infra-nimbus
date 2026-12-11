@@ -1,4 +1,20 @@
 ---
+# Secrets ----------------------------------------------------------------------
+# Vault is not available, secrets come from a local copy of the host backup.
+# The copy mirrors absolute paths of the old host, see infra-nimbus#312.
+sepolia_backup_path: '{{ lookup("env", "SEPOLIA_BACKUP_PATH") | default(lookup("env", "HOME") + "/sepolia-backup", true) }}'
+sepolia_fee_recipient: '0x455e5aa18469bc6ccef49594645666c587a3a71b'
+
+# The pool is created by hand, bootstrap would format the data disks as ext4.
+bootstrap__extra_volume_enabled: false
+
+# TEMP: First ncli_db build on a fresh host has an empty Nix store and exceeds the 25 minute default.
+nimbus_era_files_nclidb_timer_timeout_sec: 5400
+# TEMP: nix-cache.status.im is down (HTTP 522) and every lookup against it stalls for 10 minutes.
+nix_cache_endpoints:
+  - 'https://cache.nix.free.technology/public'
+  - 'https://cache.nixos.org/'
+
 # Ports used for all 3 EL nodes as they are mutually exclusive.
 exec_layer_p2p_port:     '{{ 30303 + 3*node._idx|int + 1 }}'
 exec_layer_rpc_port:     '{{ 8545  +   node._idx|int + 1 }}'
@@ -12,7 +28,7 @@ nethermind_service_path: '/docker/{{ nethermind_service_name }}'
 nethermind_sync_mode: 'snap'
 nethermind_pruning_trigger: 'VolumeFreeSpace'
 nethermind_pruning_threshold_mb: 500000
-nethermind_account_pass:      '{{lookup("vault", "geth",       field="password",  stage="all")}}'
+nethermind_account_pass:      '{{ lookup("file", sepolia_backup_path + "/docker/nethermind-sepolia-stable/node/keys/account.pass") }}'
 nethermind_authrpc_jwtsecret: '{{ beacon_node_exec_layer_jwt_secret }}'
 nethermind_port:         '{{ exec_layer_p2p_port }}'
 nethermind_rpc_port:     '{{ exec_layer_rpc_port }}'
@@ -76,9 +92,9 @@ beacon_node_validator_monitor_auto: true
 beacon_node_validator_monitor_details: true
 # Execution layer Enginer API
 beacon_node_exec_layer_urls: ['http://localhost:{{ exec_layer_authrpc_port }}']
-beacon_node_exec_layer_jwt_secret: '{{lookup("vault", "engine-api", field="jwt-token", stage="all")}}'
+beacon_node_exec_layer_jwt_secret: '{{ lookup("file", sepolia_backup_path + "/data/beacon-node-sepolia-stable/jwt.hex") }}'
 # Suggests it to the Execution Layer client.
-beacon_node_suggested_fee_recipient: '{{lookup("vault", "testnet-wallet", field="address", stage="all")}}'
+beacon_node_suggested_fee_recipient: '{{ sepolia_fee_recipient }}'
 # Allow cross-origin request for public API endpoints.
 beacon_node_rest_allow_origin: '{{ "*" if node.get("public_api") else "" }}'
 # Light client data
@@ -87,7 +103,10 @@ beacon_node_light_client_data_serve: true
 # With 'full' it was starting too slowely, but maybe one-time to populate some history
 beacon_node_light_client_data_import_mode: 'only-new'
 # Validators from nimbus-private repo¬
-beacon_node_dist_validators_enabled: '{{ node.start is defined and node.end is defined }}'
+# TEMP: The deploy key for nimbus-private is rejected by GitHub, and keystores were
+# restored from backup, so skip distribution. See infra-nimbus#312. Original value:
+#beacon_node_dist_validators_enabled: '{{ node.start is defined and node.end is defined }}'
+beacon_node_dist_validators_enabled: false
 beacon_node_dist_validators_start: '{{ node.vc | ternary(0, node.start) | mandatory }}'
 beacon_node_dist_validators_end:   '{{ node.vc | ternary(0, node.end)   | mandatory }}'
 # Ports
@@ -124,17 +143,17 @@ validator_client_update_frequency: '*-*-* {{ "%02d" | format(node._idx * 2) }}:2
 validator_client_metrics_port:    '{{ 8108 + node._idx|int + 1 }}'
 validator_client_keymanager_port: '{{ 5052 + node._idx|int + 1 }}'
 # Suggests it to the Execution Layer client and the builder network.
-validator_client_suggested_fee_recipient: '{{lookup("vault", "testnet-wallet", field="address", stage="all")}}'
+validator_client_suggested_fee_recipient: '{{ sepolia_fee_recipient }}'
 # Keymanager
 validator_client_keymanager_enabled: true
-validator_client_keymanager_token: '{{lookup("vault", "validator-client", field="keymanager-token", stage="all")}}'
+validator_client_keymanager_token: '{{ lookup("file", sepolia_backup_path + "/data/validator-client-sepolia-stable/keymanager.token") }}'
 # Validators Distribution
 validator_client_dist_validators_enabled: '{{ beacon_node_dist_validators_enabled }}'
 validator_client_dist_validators_start: '{{ (not node.vc) | ternary(0, node.start) | mandatory }}'
 validator_client_dist_validators_end:   '{{ (not node.vc) | ternary(0, node.end)   | mandatory }}'
 
 # Dist validators
-dist_validators_repo_ssh_key: '{{lookup("vault", "dist-validators/deploy-key", field="private", stage="all")}}'
+dist_validators_repo_ssh_key: '{{ lookup("file", sepolia_backup_path + "/home/nimbus/.ssh/dist_val_id_rsa") }}'
 
 # ERA files geneartion ---------------------------------------------------------
 nimbus_era_files_timer_enabled: true
@@ -172,9 +191,10 @@ open_ports_base:
   validator-client:
     - { port: '5053-5057',   comment: 'Validator Client REST API', ipset: '{{ env }}.{{ stage }}', iifname: 'wg0' }
     - { port: '8109-8113',   comment: 'Validator Client Metrics',  ipset: 'hq.metrics',            iifname: 'wg0' }
+  # TEMP: Waku fleets are not back in Consul yet, so their ipsets do not exist. See infra-nimbus#312.
   waku-fleets: # https://github.com/status-im/infra-nim-waku/issues/59
-    - { port: '8545-8549',   comment: 'RCP for WakuMonitor',   ipset: 'misc.waku-nmon',            iifname: 'wg0' }
-    - { port: '8545-8549',   comment: 'RCP for waku.test',     ipset: 'waku.test',                 iifname: 'wg0' }
-    - { port: '8545-8549',   comment: 'RCP for waku.sandbox',  ipset: 'waku.sandbox',              iifname: 'wg0' }
-    - { port: '9557-9560',   comment: 'Websocket for Waku',    ipset: 'waku.test',                 iifname: 'wg0' }
-    - { port: '9557-9560',   comment: 'Websocket for Waku',    ipset: 'waku.sandbox',              iifname: 'wg0' }
+    - { port: '8545-8549',   comment: 'RCP for WakuMonitor',   ipset: 'misc.waku-nmon',            iifname: 'wg0', disabled: true }
+    - { port: '8545-8549',   comment: 'RCP for waku.test',     ipset: 'waku.test',                 iifname: 'wg0', disabled: true }
+    - { port: '8545-8549',   comment: 'RCP for waku.sandbox',  ipset: 'waku.sandbox',              iifname: 'wg0', disabled: true }
+    - { port: '9557-9560',   comment: 'Websocket for Waku',    ipset: 'waku.test',                 iifname: 'wg0', disabled: true }
+    - { port: '9557-9560',   comment: 'Websocket for Waku',    ipset: 'waku.sandbox',              iifname: 'wg0', disabled: true }

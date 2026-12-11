@@ -59,9 +59,11 @@ swap_file_path: '/docker/main.swap'
 swap_file_size_mb: 2048
 
 # Nix settings ------------------------
+# TEMP: nix-cache.status.im is unreliable (HTTP 521/522) and every lookup against
+# it stalls for minutes, which makes Nix builds time out. See infra-nimbus#312.
 nix_cache_endpoints:
   - 'https://cache.nix.free.technology/public'
-  - 'https://nix-cache.status.im/'
+  #- 'https://nix-cache.status.im/'
   - 'https://cache.nixos.org/'
 nix_cache_public_keys:
   - 'public:vAX6ZzpZzkgFEKPjf8r3Y3dSxrjZMu5+b1STWsvffeI=' # IFT
@@ -71,6 +73,8 @@ nix_extra_settings:
   'substituters':         '{{ nix_cache_endpoints | join(" ") }}'
   'trusted-substituters': '{{ nix_cache_endpoints | join(" ") }}'
   'trusted-public-keys':  '{{ nix_cache_public_keys | join(" ") }}'
+  # TEMP: The Nix role adds nix-cache.status.im here by default.
+  'extra-substituters':   ''
 
 
 # Nimbus ------------------------------

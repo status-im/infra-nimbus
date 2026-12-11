@@ -1,4 +1,7 @@
 ---
+# Public address of the testnet wallet, same as before the reinstall.
+hoodi_fee_recipient: '0x455e5aa18469bc6ccef49594645666c587a3a71b'
+
 mev_boost_network: 'hoodi'
 mev_boost_relays:
   - 'https://0xafa4c6985aa049fb79dd37010438cfebeb0f2bd42b115b89dd678dab0670c1de38da0c4e9138c9290a398ecd9a0b3110@boost-relay-hoodi.flashbots.net'
@@ -26,7 +29,7 @@ geth_sync_mode: 'full'
 geth_gas_limit: 60000000
 geth_log_level_name: 'info'
 # Geth auth & JWT token
-geth_account_pass:      '{{lookup("vault", "geth",       field="password",  stage="all")}}'
+geth_account_pass:      '{{lookup("community.general.passwordstore", "services/nimbus/geth/password")}}'
 geth_authrpc_jwtsecret: '{{ beacon_node_exec_layer_jwt_secret }}'
 # Memory settings
 geth_cont_mem_ratio: 0.2
@@ -52,7 +55,7 @@ nethermind_service_name: 'nethermind-{{ nethermind_network_name }}-{{ node.branc
 nethermind_service_path: '/docker/{{ nethermind_service_name }}'
 # FIXME: Switch back to snap sync after Pectra upgrade issue are resolved.
 nethermind_sync_mode: 'full'
-nethermind_account_pass:      '{{lookup("vault", "geth",       field="password",  stage="all")}}'
+nethermind_account_pass:      '{{lookup("community.general.passwordstore", "services/nimbus/geth/password")}}'
 nethermind_authrpc_jwtsecret: '{{ beacon_node_exec_layer_jwt_secret }}'
 nethermind_port:         '{{ exec_layer_p2p_port }}'
 nethermind_rpc_port:     '{{ exec_layer_rpc_port }}'
@@ -113,9 +116,10 @@ beacon_node_validator_monitor_details: >-
   and (node.end is defined and (node.end - node.start) < 10) }}
 # Execution layer Enginer API
 beacon_node_exec_layer_urls: ['http://localhost:{{ rpc_snooper_service_port if node.get("rpc_snooper", false) else exec_layer_authrpc_port }}']
-beacon_node_exec_layer_jwt_secret: '{{lookup("vault", "engine-api", field="jwt-token", stage="all")}}'
+# Vault is unavailable, secrets come from infra-pass. See infra-nimbus#312.
+beacon_node_exec_layer_jwt_secret: '{{lookup("community.general.passwordstore", "services/nimbus/engine-api/jwt-token")}}'
 # Suggests it to the Execution Layer client.
-beacon_node_suggested_fee_recipient: '{{lookup("vault", "testnet-wallet", field="address", stage="all")}}'
+beacon_node_suggested_fee_recipient: '{{ hoodi_fee_recipient }}'
 # Allow cross-origin request for public API endpoints.
 beacon_node_rest_allow_origin: '{{ "*" if node.get("public_api") else "" }}'
 # Windows service user
@@ -130,7 +134,9 @@ beacon_node_light_client_data_serve: true
 beacon_node_light_client_data_import_mode: 'full'
 light_client_network: '{{ beacon_node_network }}'
 # Validators from nimbus-private repo¬
-beacon_node_dist_validators_enabled: '{{ node.start is defined and node.end is defined }}'
+# TEMP: Deploy key for nimbus-private is rejected, validators are restored from backup. See infra-nimbus#312.
+#beacon_node_dist_validators_enabled: '{{ node.start is defined and node.end is defined }}'
+beacon_node_dist_validators_enabled: false
 beacon_node_dist_validators_start: '{{ node.get("vc", false) | ternary(0, node.start) | mandatory }}'
 beacon_node_dist_validators_end:   '{{ node.get("vc", false) | ternary(0, node.end)   | mandatory }}'
 # Ports
@@ -181,10 +187,10 @@ validator_client_update_frequency: '*-*-* {{ "%02d" | format(node._idx * 2) }}:2
 validator_client_metrics_port:    '{{ 8108 + node._idx|int + 1 }}'
 validator_client_keymanager_port: '{{ 5052 + node._idx|int + 1 }}'
 # Suggests it to the Execution Layer client and the builder network.
-validator_client_suggested_fee_recipient: '{{lookup("vault", "testnet-wallet", field="address", stage="all")}}'
+validator_client_suggested_fee_recipient: '{{ hoodi_fee_recipient }}'
 # Keymanager
 validator_client_keymanager_enabled: true
-validator_client_keymanager_token: '{{lookup("vault", "validator-client", field="keymanager-token", stage="all")}}'
+validator_client_keymanager_token: '{{lookup("community.general.passwordstore", "services/nimbus/validator-client/keymanager-token")}}'
 # Validators Distribution
 validator_client_dist_validators_enabled: '{{ beacon_node_dist_validators_enabled }}'
 validator_client_dist_validators_start: '{{ (not node.get("vc", false)) | ternary(0, node.start) | mandatory }}'
