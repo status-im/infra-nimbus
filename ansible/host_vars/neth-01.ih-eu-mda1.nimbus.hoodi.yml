@@ -1,0 +1,6 @@
+---
+# ZFS pool layout after reinstall, see infra-nimbus#312.
+bootstrap__extra_volume_enabled: false
+zfs_pool_enabled: true
+era_files_path: '/era'
+ere_files_path: '/ere'

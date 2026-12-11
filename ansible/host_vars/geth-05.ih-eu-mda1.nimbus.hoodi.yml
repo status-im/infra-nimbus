@@ -19,3 +19,11 @@ beacon_node_payload_builder_url: 'http://localhost:{{ commit_boost_cont_port }}'
 open_ports_extra:
   commit-boost:
     - { port: '{{ commit_boost_cont_metrics_port }}', comment: 'Commit Boost metrics', ipset: 'hq.metrics', iifname: 'wg0' }
+
+# Storage is a ZFS pool created by the zfs-pool role after the reinstall, same
+# layout as linux-01.ih-eu-mda1.nimbus.sepolia. Bootstrap would format the disks as ext4.
+# See infra-nimbus#287 and infra-nimbus#312.
+bootstrap__extra_volume_enabled: false
+zfs_pool_enabled: true
+era_files_path: '/era'
+ere_files_path: '/ere'

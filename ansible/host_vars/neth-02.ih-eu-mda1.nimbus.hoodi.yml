@@ -1,0 +1,8 @@
+---
+# Storage is a ZFS pool created by hand after the reinstall, same layout as
+# linux-01.ih-eu-mda1.nimbus.sepolia. Bootstrap would format the disks as ext4.
+# See infra-nimbus#287 and infra-nimbus#312.
+bootstrap__extra_volume_enabled: false
+zfs_pool_enabled: true
+era_files_path: '/era'
+ere_files_path: '/ere'

@@ -24,8 +24,8 @@ era_files_domain: 'hoodi.era.nimbus.team'
 # CloudFlare Origin certificates
 origin_certs:
   - domain: 'nimbus.team'
-    crt: '{{lookup("vault", "certs/cloudflare/nimbus.team", field="origin.crt", stage="all", env="all")}}'
-    key: '{{lookup("vault", "certs/cloudflare/nimbus.team", field="origin.key", stage="all", env="all")}}'
+    crt: '{{lookup("community.general.passwordstore", "certs/cloudflare/nimbus.team/cert.crt", returnall=true)}}'
+    key: '{{lookup("community.general.passwordstore", "certs/cloudflare/nimbus.team/cert.key", returnall=true)}}'
 
 nginx_sites:
   era_files:
@@ -41,3 +41,9 @@ nginx_sites:
         autoindex on;
         autoindex_format html;
       }
+
+# ZFS pool layout after reinstall, see infra-nimbus#312.
+bootstrap__extra_volume_enabled: false
+zfs_pool_enabled: true
+era_files_path: '/era'
+ere_files_path: '/ere'
