@@ -29,6 +29,7 @@
       tags: always
   roles:
     - { role: update-netplan,                 tags: update-netplan,     when: ansible_system == 'Linux' }
+    - { role: zfs-pool,                       tags: zfs-pool,           when: zfs_pool_enabled }
     - { role: infra-role-swap-file,           tags: swap-file           }
     - { role: infra-role-open-ports,          tags: open-ports          }
     - { role: redirect-ports,                 tags: redirect-ports,     when: redirect_ports is defined }
