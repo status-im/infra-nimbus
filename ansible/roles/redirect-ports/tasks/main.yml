@@ -15,7 +15,9 @@
 
 - name: 'Redirect {{ rule.value.src }} to {{ rule.value.dst }}'
   copy:
-    dest: '/etc/nft.conf.d/prerouting/{{ rule.key }}.nft'
+    # The bootstrap role split rules by table and hook. Redirect is only valid
+    # in the nat prerouting chain, a filter chain rejects it.
+    dest: '/etc/nft.conf.d/nat/prerouting/{{ rule.key }}.nft'
     content: |
       #!/usr/sbin/nft -f
       iifname {{ redirect_interface }} tcp dport {{ rule.value.src | mandatory }} redirect to {{ rule.value.dst | mandatory }} comment "{{ rule.value.comment }}"
@@ -23,5 +25,15 @@
   loop_control:
     loop_var: 'rule'
     label: '{{ rule.key }}'
+  notify:
+    - Reload nftables
+
+- name: 'Remove redirect rule from old folders'
+  file:
+    path: '/etc/nft.conf.d/{{ item.1 }}/{{ item.0.key }}.nft'
+    state: 'absent'
+  loop: '{{ (redirect_ports if redirect_ports is mapping else {}) | dict2items | product(["prerouting", "nat"]) | list }}'
+  loop_control:
+    label: '{{ item.1 }}/{{ item.0.key }}'
   notify:
     - Reload nftables
