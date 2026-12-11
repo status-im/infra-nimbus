@@ -1,0 +1,11 @@
+---
+zfs_pool_enabled: false
+zfs_pool_name: 'ethdata'
+zfs_pool_type: 'raidz1'
+zfs_pool_wipe: false
+zfs_pool_datasets:
+  - { name: 'data',   mountpoint: '/data',   recordsize: '16K' }
+  - { name: 'docker', mountpoint: '/docker', recordsize: '64K' }
+  - { name: 'era',    mountpoint: '/era',    recordsize: '1M'  }
+  - { name: 'era1',   mountpoint: '/era1',   recordsize: '1M'  }
+  - { name: 'ere',    mountpoint: '/ere',    recordsize: '1M'  }
