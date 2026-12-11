@@ -17,3 +17,9 @@ redirect_ports:
     src: 80
     dst: '{{ test_api_beacon_node_rest_port }}'
     comment: 'Test Beacon API ({{ test_api_beacon_node_branch }})'
+
+# ZFS pool
+bootstrap__extra_volume_enabled: false
+zfs_pool_enabled: true
+era_files_path: '/era'
+ere_files_path: '/ere'
