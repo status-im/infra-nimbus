@@ -27,8 +27,8 @@ es_master_nodes: |
 # Authentication, Roles, Users. See ansible/vars/vault-pki/nimbus-logs-search.yml for PKI config.
 es_security_enabled: true
 es_transport_certs_path: '{{ es_node_host_config_path }}/certs'
-es_transport_pem_path: '{{ es_transport_certs_path }}/{{ hostname }}.wg.pem'
-es_transport_key_path: '{{ es_transport_certs_path }}/{{ hostname }}.wg.key'
+es_transport_pem_path: '{{ es_transport_certs_path }}/{{ inventory_hostname }}.wg.internal.pem'
+es_transport_key_path: '{{ es_transport_certs_path }}/{{ inventory_hostname }}.wg.internal.key'
 es_transport_ca_pem_path: '{{ es_transport_certs_path }}/{{ vault_pki_ca_key_name }}.pem'
 es_admin_username: 'elastic' # HARDCODED
 es_admin_password: '{{ lookup("vault", "elasticsearch/users", field="elastic") }}'

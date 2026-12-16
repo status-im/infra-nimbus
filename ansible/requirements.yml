@@ -87,7 +87,7 @@
 
 - name: infra-role-vault-pki
   src: git@github.com:status-im/infra-role-vault-pki.git
-  version: ef29560043557e9c9537324659945ad09a0158a4
+  version: 2d010139ae1977e3b856be310331b919d134d084
 
 - name: infra-role-systemd-timer
   src: git@github.com:status-im/infra-role-systemd-timer.git
