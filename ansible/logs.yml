@@ -12,8 +12,9 @@
 - name: Configure ElasticSearch servers
   become: true
   hosts: nimbus-logs-store
-  vars_files:
-    - vars/vault-pki/nimbus-logs-search.yml
+  # TEMP: No Vault access, es-certs-pass replaces infra-role-vault-pki. See infra-nimbus#312.
+  #vars_files:
+  #  - vars/vault-pki/nimbus-logs-search.yml
   pre_tasks:
     - name: Enable Maintenance Mode
       command: 'maintenance Ansible run by {{ lookup("env", "USER") }}'
@@ -25,6 +26,7 @@
   roles:
     - { role: infra-role-swap-file,        tags: swap-file }
     - { role: infra-role-open-ports,       tags: open-ports }
-    - { role: infra-role-vault-pki,        tags: vault-pki }
+    #- { role: infra-role-vault-pki,       tags: vault-pki }
+    - { role: es-certs-pass,               tags: es-certs-pass }
     - { role: infra-role-elasticsearch,    tags: elasticsearch }
     - { role: logclean-job,                tags: logclean-job }

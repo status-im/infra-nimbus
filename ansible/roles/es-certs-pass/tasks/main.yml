@@ -1,0 +1,78 @@
+---
+- name: Create certificates directory
+  file:
+    path: '{{ es_transport_certs_path }}'
+    state: 'directory'
+    owner: '{{ es_certs_user }}'
+    group: '{{ es_certs_group }}'
+    mode: '0750'
+
+- name: Check for existing certificate and key
+  stat:
+    path: '{{ item }}'
+  loop:
+    - '{{ es_transport_pem_path }}'
+    - '{{ es_transport_key_path }}'
+  register: es_certs_files
+
+- name: Issue node certificate
+  when: not (es_certs_files.results | map(attribute='stat.exists') is all)
+  block:
+    - name: Generate private key
+      delegate_to: localhost
+      become: false
+      no_log: true
+      community.crypto.openssl_privatekey_pipe:
+        size: 4096
+      register: es_certs_key
+
+    - name: Generate certificate signing request
+      delegate_to: localhost
+      become: false
+      no_log: true
+      community.crypto.openssl_csr_pipe:
+        privatekey_content: '{{ es_certs_key.privatekey }}'
+        common_name: '{{ es_certs_common_name }}'
+        subject_alt_name:
+          - 'DNS:{{ es_certs_common_name }}'
+          - 'IP:{{ es_certs_ip_address }}'
+        key_usage: ['digitalSignature', 'keyEncipherment']
+        extended_key_usage: ['serverAuth', 'clientAuth']
+      register: es_certs_csr
+
+    - name: Sign certificate with CA
+      delegate_to: localhost
+      become: false
+      no_log: true
+      community.crypto.x509_certificate_pipe:
+        provider: 'ownca'
+        csr_content: '{{ es_certs_csr.csr }}'
+        ownca_content: '{{ es_certs_ca_cert | mandatory }}'
+        ownca_privatekey_content: '{{ es_certs_ca_key | mandatory }}'
+        ownca_not_after: '{{ es_certs_valid_for }}'
+      register: es_certs_cert
+
+    - name: Save private key
+      no_log: true
+      copy:
+        content: '{{ es_certs_key.privatekey }}'
+        dest: '{{ es_transport_key_path }}'
+        owner: '{{ es_certs_user }}'
+        group: '{{ es_certs_group }}'
+        mode: '0600'
+
+    - name: Save certificate
+      copy:
+        content: '{{ es_certs_cert.certificate }}'
+        dest: '{{ es_transport_pem_path }}'
+        owner: '{{ es_certs_user }}'
+        group: '{{ es_certs_group }}'
+        mode: '0644'
+
+- name: Save CA certificate
+  copy:
+    content: '{{ es_certs_ca_cert | mandatory }}'
+    dest: '{{ es_transport_ca_pem_path }}'
+    owner: '{{ es_certs_user }}'
+    group: '{{ es_certs_group }}'
+    mode: '0644'

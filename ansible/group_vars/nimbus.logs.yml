@@ -24,14 +24,17 @@ es_master_nodes: |
      port: to_string(es_node_port)
    }') }}
 
-# Authentication, Roles, Users. See ansible/vars/vault-pki/nimbus-logs-search.yml for PKI config.
+# Authentication, Roles, Users.
+# TEMP: No Vault access, secrets come from infra-pass and es-certs-pass issues the certs. See infra-nimbus#312.
 es_security_enabled: true
 es_transport_certs_path: '{{ es_node_host_config_path }}/certs'
-es_transport_pem_path: '{{ es_transport_certs_path }}/{{ inventory_hostname }}.wg.internal.pem'
-es_transport_key_path: '{{ es_transport_certs_path }}/{{ inventory_hostname }}.wg.internal.key'
-es_transport_ca_pem_path: '{{ es_transport_certs_path }}/{{ vault_pki_ca_key_name }}.pem'
+es_transport_pem_path: '{{ es_transport_certs_path }}/{{ inventory_hostname }}.pass.pem'
+es_transport_key_path: '{{ es_transport_certs_path }}/{{ inventory_hostname }}.pass.key'
+es_transport_ca_pem_path: '{{ es_transport_certs_path }}/ca.pass.pem'
+es_certs_ca_cert: '{{ lookup("community.general.passwordstore", "services/nimbus/elasticsearch/ca/cert",    returnall=true) }}'
+es_certs_ca_key:  '{{ lookup("community.general.passwordstore", "services/nimbus/elasticsearch/ca/privkey", returnall=true) }}'
 es_admin_username: 'elastic' # HARDCODED
-es_admin_password: '{{ lookup("vault", "elasticsearch/users", field="elastic") }}'
+es_admin_password: '{{ lookup("community.general.passwordstore", "services/nimbus/elasticsearch/users/elastic") }}'
 es_roles:
   - name: 'logstash_writer'
     cluster: ['monitor', 'manage_index_templates']
@@ -47,40 +50,40 @@ es_roles:
 
 es_users:
   - name: 'logstash'
-    pass: '{{ lookup("vault", "elasticsearch/users", field="logstash") }}'
+    pass: '{{ lookup("community.general.passwordstore", "services/nimbus/elasticsearch/users/logstash") }}'
     full_name: 'Logstash Writer User'
     roles: ['logstash_writer']
     enabled: true
 
   - name: 'logclean'
-    pass: '{{ lookup("vault", "elasticsearch/users", field="logclean") }}'
+    pass: '{{ lookup("community.general.passwordstore", "services/nimbus/elasticsearch/users/logclean") }}'
     full_name: 'Log Clean Job User'
     roles: ['logclean']
     enabled: true
 
   - name: 'kibana_guest'
-    pass: '{{ lookup("vault", "elasticsearch/users", field="kibana_guest") }}'
+    pass: '{{ lookup("community.general.passwordstore", "services/nimbus/elasticsearch/users/kibana_guest") }}'
     full_name: 'Kibana guest user for anonymous login'
     roles: ['viewer']
     enabled: true
 
   - name: 'es_comrade'
-    pass: '{{ lookup("vault", "elasticsearch/users", field="es_comrade") }}'
+    pass: '{{ lookup("community.general.passwordstore", "services/nimbus/elasticsearch/users/es_comrade") }}'
     full_name: 'ElasticSearch Admin Panel'
     roles: ['remote_monitoring_collector', 'viewer']
     enabled: true
 
   # Built-in users
   - name: 'apm_system'
-    pass: '{{ lookup("vault", "elasticsearch/users", field="apm_system") }}'
+    pass: '{{ lookup("community.general.passwordstore", "services/nimbus/elasticsearch/users/apm_system") }}'
   - name: 'beats_system'
-    pass: '{{ lookup("vault", "elasticsearch/users", field="beats_system") }}'
+    pass: '{{ lookup("community.general.passwordstore", "services/nimbus/elasticsearch/users/beats_system") }}'
   - name: 'kibana_system'
-    pass: '{{ lookup("vault", "elasticsearch/users", field="kibana_system") }}'
+    pass: '{{ lookup("community.general.passwordstore", "services/nimbus/elasticsearch/users/kibana_system") }}'
   - name: 'logstash_system'
-    pass: '{{ lookup("vault", "elasticsearch/users", field="logstash_system") }}'
+    pass: '{{ lookup("community.general.passwordstore", "services/nimbus/elasticsearch/users/logstash_system") }}'
   - name: 'remote_monitoring_user'
-    pass: '{{ lookup("vault", "elasticsearch/users", field="remote_monitoring_user") }}'
+    pass: '{{ lookup("community.general.passwordstore", "services/nimbus/elasticsearch/users/remote_monitoring_user") }}'
 
 
 # Since Logstash stores 1 index per day this is fine.
@@ -104,7 +107,7 @@ es_jvm_max_heap: 40g
 logclean_es_host: 'localhost'
 logclean_es_port: '{{ es_api_port }}'
 logclean_es_username: 'logclean'
-logclean_es_password: '{{ lookup("vault", "elasticsearch/users", field="logclean") }}'
+logclean_es_password: '{{ lookup("community.general.passwordstore", "services/nimbus/elasticsearch/users/logclean") }}'
 logclean_keep_indices: 14
 logclean_timer_frequency: 'daily'
 

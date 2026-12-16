@@ -1,0 +1,8 @@
+---
+es_certs_ca_cert: ~
+es_certs_ca_key: ~
+es_certs_common_name: '{{ inventory_hostname }}.wg.internal'
+es_certs_ip_address: '{{ ansible_local.wireguard.address }}'
+es_certs_valid_for: '+365d'
+es_certs_user: '{{ es_node_host_uid }}'
+es_certs_group: 'docker'
