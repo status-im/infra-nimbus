@@ -4,7 +4,8 @@
   copy:
     src:  'vars/addresses/{{ inventory_hostname }}.yml'
     dest: '/etc/netplan/00-installer-config.yaml'
+    backup: true
 
 - name: Apply host netplan
   when: netplan.changed
-  command: sudo netplan apply
+  command: netplan apply
