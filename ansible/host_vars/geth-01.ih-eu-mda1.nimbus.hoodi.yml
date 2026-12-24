@@ -41,3 +41,9 @@ nginx_sites:
         autoindex on;
         autoindex_format html;
       }
+
+# ZFS pool
+bootstrap__extra_volume_enabled: false
+zfs_pool_enabled: true
+era_files_path: '/era'
+ere_files_path: '/ere'

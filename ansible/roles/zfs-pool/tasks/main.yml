@@ -1,0 +1,58 @@
+---
+- name: Install ZFS
+  apt:
+    name: 'zfsutils-linux'
+
+- name: Check if pool exists
+  command: 'zpool list {{ zfs_pool_name }}'
+  register: zfs_pool_list
+  changed_when: false
+  failed_when: false
+
+- name: Create pool on unused disks
+  when: zfs_pool_list.rc != 0
+  block:
+    - name: Find block devices
+      command: 'lsblk --json --output NAME,TYPE,WWN,MOUNTPOINTS'
+      register: zfs_pool_lsblk
+
+    - name: Identify unused disks
+      set_fact:
+        zfs_pool_disks: >-
+          {{ zfs_pool_lsblk.stdout
+            | from_json
+            | json_query("blockdevices[?type=='disk' && !mountpoints[0] && !(children[?mountpoints[0]])].wwn")
+            | map('regex_replace', '^', '/dev/disk/by-id/wwn-') }}
+
+    - name: Stop MD arrays
+      when: zfs_pool_wipe
+      command: 'mdadm --stop --scan'
+
+    - name: Wipe disks
+      when: zfs_pool_wipe
+      with_items: '{{ zfs_pool_disks }}'
+      shell: 'wipefs --all $(lsblk --list --noheadings --paths --output NAME {{ item }} | tac)'
+
+    - name: Create pool
+      command: >
+        zpool create
+        -o ashift=12 -o autotrim=on -o autoexpand=on
+        -O compression=lz4 -O atime=off -O acltype=posixacl -O xattr=sa
+        -O dnodesize=auto -O normalization=formD -O mountpoint=none -O canmount=off
+        {{ zfs_pool_name }} {{ zfs_pool_type }} {{ zfs_pool_disks | join(' ') }}
+
+- name: Create datasets
+  with_items: '{{ zfs_pool_datasets }}'
+  community.general.zfs:
+    name: '{{ zfs_pool_name }}/{{ item.name }}'
+    state: 'present'
+    extra_zfs_properties:
+      mountpoint: '{{ item.mountpoint }}'
+      recordsize: '{{ item.recordsize }}'
+      canmount: 'on'
+
+- name: Enable monthly scrub
+  systemd:
+    name: 'zfs-scrub-monthly@{{ zfs_pool_name }}.timer'
+    state: 'started'
+    enabled: true
